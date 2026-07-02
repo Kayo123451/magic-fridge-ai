@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MagicFridgeAI</title>
+    <style>
+        :root {
+            --bg: #F6F4EC;
+            --card: #FFFFFF;
+            --ink: #1F2A22;
+            --ink-soft: #5C6B5F;
+            --green: #2F6B3E;
+            --green-dark: #1F4A2A;
+            --amber: #D98B2B;
+            --amber-soft: #FBEBD3;
+            --border: #E1DCC9;
+            --danger: #C0392B;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            padding: 32px 16px 64px;
+        }
+        header {
+            max-width: 980px;
+            margin: 0 auto 28px;
+        }
+        header h1 {
+            font-size: 26px;
+            margin: 0 0 4px;
+            letter-spacing: -0.02em;
+        }
+        header p {
+            margin: 0;
+            color: var(--ink-soft);
+            font-size: 14px;
+        }
+        .layout {
+            max-width: 980px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 760px) {
+            .layout { grid-template-columns: 1fr; }
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 22px;
+        }
+        .card h2 {
+            font-size: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--ink-soft);
+            margin: 0 0 16px;
+            font-weight: 600;
+        }
+        form { display: flex; flex-direction: column; gap: 10px; }
+        label {
+            font-size: 12px;
+            color: var(--ink-soft);
+            display: block;
+            margin-bottom: 3px;
+        }
+        input, select {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--bg);
+            color: var(--ink);
+        }
+        input:focus, select:focus, button:focus {
+            outline: 2px solid var(--green);
+            outline-offset: 1px;
+        }
+        .row { display: flex; gap: 10px; }
+        .row > div { flex: 1; }
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            padding: 11px 16px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .btn-add {
+            background: var(--green);
+            color: #fff;
+            margin-top: 6px;
+        }
+        .btn-add:hover { background: var(--green-dark); }
+        .btn-generate {
+            background: var(--amber);
+            color: #fff;
+            width: 100%;
+            padding: 13px;
+            font-size: 15px;
+        }
+        .btn-generate:disabled {
+            background: #E3D2B0;
+            cursor: not-allowed;
+        }
+        ul.food-list {
+            list-style: none;
+            margin: 18px 0 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+        .food-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        .food-item .name { font-weight: 600; }
+        .food-item .meta { color: var(--ink-soft); font-size: 12px; }
+        .food-item button {
+            background: none;
+            color: var(--danger);
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+        .empty-state {
+            color: var(--ink-soft);
+            font-size: 13px;
+            text-align: center;
+            padding: 20px 0;
+        }
+        .recipe-box {
+            min-height: 220px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .recipe-placeholder {
+            text-align: center;
+            color: var(--ink-soft);
+            font-size: 13px;
+            padding: 30px 10px;
+        }
+        .recipe-text {
+            white-space: pre-wrap;
+            font-size: 14px;
+            line-height: 1.6;
+            background: var(--amber-soft);
+            border-radius: 10px;
+            padding: 16px;
+            color: #4A3417;
+        }
+        .status-msg {
+            font-size: 12px;
+            margin-top: 8px;
+            min-height: 16px;
+        }
+        .status-msg.error { color: var(--danger); }
+        .status-msg.ok { color: var(--green); }
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #fff;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>MagicFridgeAI</h1>
+    <p>Cadastre o que tem na geladeira e deixe a IA sugerir uma receita.</p>
+</header>
+
+<div class="layout">
+
+    <section class="card">
+        <h2>Sua geladeira</h2>
+        <form id="food-form">
+            <div>
+                <label for="nome">Nome do alimento</label>
+                <input type="text" id="nome" required placeholder="Ex: Tomate">
+            </div>
+            <div class="row">
+                <div>
+                    <label for="quantidade">Quantidade</label>
+                    <input type="number" id="quantidade" min="1" required placeholder="1">
+                </div>
+                <div>
+                    <label for="validade">Validade</label>
+                    <input type="date" id="validade" required>
+                </div>
+            </div>
+            <div>
+                <label for="categoria">Categoria</label>
+                <select id="categoria" required>
+                    <option value="" disabled selected>Selecione</option>
+                    <option value="FRUTA">Fruta</option>
+                    <option value="LEGUME">Legume</option>
+                    <option value="BEBIDA">Bebida</option>
+                    <option value="LATICINIO">Laticínio</option>
+                    <option value="GRAO">Grão</option>
+                    <option value="CARNE">Carne</option>
+                </select>
+            </div>
+            <button type="submit" class="btn-add">Adicionar à geladeira</button>
+        </form>
+        <div id="form-status" class="status-msg"></div>
+
+        <ul id="food-list" class="food-list"></ul>
+    </section>
+
+    <section class="card recipe-box">
+        <h2>Receita sugerida</h2>
+        <div id="recipe-output">
+            <p class="recipe-placeholder">Cadastre alguns ingredientes e gere uma receita.</p>
+        </div>
+        <button id="generate-btn" class="btn-generate" style="margin-top:16px">Gerar receita com IA</button>
+        <div id="generate-status" class="status-msg"></div>
+    </section>
+
+</div>
+
+<script>
+    const API_BASE = "/food";
+    const API_GENERATE = "/generate";
+
+    const foodForm = document.getElementById("food-form");
+    const foodList = document.getElementById("food-list");
+    const formStatus = document.getElementById("form-status");
+    const generateBtn = document.getElementById("generate-btn");
+    const generateStatus = document.getElementById("generate-status");
+    const recipeOutput = document.getElementById("recipe-output");
+
+    async function carregarAlimentos() {
+        try {
+            const res = await fetch(`${API_BASE}/listar`);
+            if (!res.ok) throw new Error("Falha ao buscar itens");
+            const itens = await res.json();
+            renderizarLista(itens);
+        } catch (err) {
+            foodList.innerHTML = `<li class="empty-state">Não foi possível carregar os itens (${err.message})</li>`;
+        }
+    }
+
+    function renderizarLista(itens) {
+        if (!itens || itens.length === 0) {
+            foodList.innerHTML = `<li class="empty-state">Nenhum alimento cadastrado ainda.</li>`;
+            return;
+        }
+        foodList.innerHTML = itens.map(item => `
+      <li class="food-item">
+        <div>
+          <div class="name">${item.nome}</div>
+          <div class="meta">Qtd: ${item.quantidade} · Val: ${item.validade} · ${item.categoria}</div>
+        </div>
+        <button onclick="removerAlimento(${item.id})">remover</button>
+      </li>
+    `).join("");
+    }
+
+    async function removerAlimento(id) {
+        try {
+            const res = await fetch(`${API_BASE}/delete/${id}`, { method: "DELETE" });
+            if (!res.ok) throw new Error("Falha ao remover");
+            carregarAlimentos();
+        } catch (err) {
+            formStatus.textContent = "Erro ao remover item: " + err.message;
+            formStatus.className = "status-msg error";
+        }
+    }
+
+    foodForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        formStatus.textContent = "";
+
+        const novoItem = {
+            nome: document.getElementById("nome").value,
+            quantidade: parseInt(document.getElementById("quantidade").value, 10),
+            validade: document.getElementById("validade").value,
+            categoria: document.getElementById("categoria").value
+        };
+
+        try {
+            const res = await fetch(`${API_BASE}/criar`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(novoItem)
+            });
+            if (!res.ok) throw new Error(`Servidor respondeu ${res.status}`);
+
+            foodForm.reset();
+            formStatus.textContent = "Item adicionado!";
+            formStatus.className = "status-msg ok";
+            carregarAlimentos();
+        } catch (err) {
+            formStatus.textContent = "Erro ao adicionar: " + err.message;
+            formStatus.className = "status-msg error";
+        }
+    });
+
+    generateBtn.addEventListener("click", async () => {
+        generateStatus.textContent = "";
+        generateBtn.disabled = true;
+        generateBtn.innerHTML = `<span class="spinner"></span> Gerando receita...`;
+
+        try {
+            const res = await fetch(API_GENERATE);
+            if (!res.ok) throw new Error(`Servidor respondeu ${res.status}`);
+            const texto = await res.text();
+
+            recipeOutput.innerHTML = `<div class="recipe-text">${texto}</div>`;
+        } catch (err) {
+            generateStatus.textContent = "Erro ao gerar receita: " + err.message;
+            generateStatus.className = "status-msg error";
+        } finally {
+            generateBtn.disabled = false;
+            generateBtn.textContent = "Gerar receita com IA";
+        }
+    });
+
+    carregarAlimentos();
+</script>
+
+</body>
+</html>
